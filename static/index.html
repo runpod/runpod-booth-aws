@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#000010" />
+<meta name="description" content="Type a one-line idea and watch a language model, an image model, and a voice model on Runpod build a launch kit in seconds." />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Relay" />
+<link rel="apple-touch-icon" href="/static/icon-180.png" />
+<link rel="manifest" href="/static/manifest.json" />
+<title>Relay · Runpod</title>
+<link rel="icon" href="/static/logo.svg" />
+<link rel="stylesheet" href="/static/fonts/fonts.css" />
+<style>
+  /* Runpod brand tokens (brand.json): Runpod Purple, Purple 200 (dark-mode accent), Electric Purple, Midnight. */
+  :root {
+    --midnight: #000010; --surface: #0c0b20; --surface-2: #131135; --line: #262250;
+    --purple: #5D29F0; --purple-200: #9289FE; --electric: #874BFF;
+    --text: #f4f3ff; --muted: #b0acd0; --faint: #77729e; --ok: #5fe3b0; --warn: #ffc56b; --err: #ff7d8a;
+    --sans: Inter, Helvetica, Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    /* Everything scales with the smaller of width and height, so it breathes on a laptop and on a booth TV. */
+    --u: min(1vw, 1.75vh);
+    --pad: clamp(16px, calc(var(--u) * 2.2), 44px);
+    --gap: clamp(12px, calc(var(--u) * 1.6), 32px);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--midnight); color: var(--text); font: 400 clamp(14px, calc(var(--u) * 1.05), 21px)/1.5 var(--sans);
+         overflow: hidden; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(60vw 40vw at 90% -15%, rgba(93,41,240,.25), transparent 60%),
+                radial-gradient(50vw 35vw at -10% 115%, rgba(135,75,255,.14), transparent 60%); }
+  button, input, .chip { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  body.hide-cursor, body.hide-cursor * { cursor: none !important; }
+
+  .app { position: relative; height: 100vh; height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: calc(var(--gap) * 1.2);
+         padding: max(var(--pad), env(safe-area-inset-top)) max(calc(var(--pad) * 1.3), env(safe-area-inset-right))
+                  max(calc(var(--pad) * .8), env(safe-area-inset-bottom)) max(calc(var(--pad) * 1.3), env(safe-area-inset-left)); }
+
+  /* Header */
+  header { display: flex; align-items: center; gap: calc(var(--gap) * 1.5); }
+  header img { height: clamp(24px, calc(var(--u) * 2.3), 46px); }
+  header .divider { width: 1px; height: 2.6em; background: var(--line); }
+  header h1 { margin: 0; font-weight: 700; font-size: clamp(20px, calc(var(--u) * 2.1), 42px); letter-spacing: -0.02em; line-height: 1.15; }
+  .today { margin-left: auto; text-align: right; white-space: nowrap; }
+  .today b { display: block; font: 600 clamp(22px, calc(var(--u) * 2.4), 48px)/1 var(--mono); color: var(--purple-200); }
+  .today span { color: var(--muted); font-size: .85em; }
+
+  /* Main */
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: calc(var(--gap) * 1.6); min-height: 0; }
+  .left { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+
+  form { display: flex; gap: 10px; }
+  #prompt { flex: 1; min-width: 0; font: 500 clamp(17px, calc(var(--u) * 1.5), 30px) var(--sans); color: var(--text);
+            padding: .7em .85em; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); outline: none;
+            user-select: text; -webkit-user-select: text; }
+  #prompt:focus { border-color: var(--purple); }
+  #prompt::placeholder { color: var(--faint); }
+  #go { font: 700 clamp(16px, calc(var(--u) * 1.3), 26px) var(--sans); padding: 0 1.2em; border: 0; border-radius: 14px;
+        background: var(--purple); color: white; cursor: pointer; min-height: 48px; white-space: nowrap; }
+  @media (hover: hover) { #go:hover { background: var(--electric); } .chip:hover { color: var(--text); border-color: var(--purple-200); } }
+  #go:active { background: var(--electric); } .chip:active { color: var(--text); border-color: var(--purple-200); }
+  #go:disabled { background: var(--surface-2); color: var(--faint); cursor: default; }
+  #go.ready:not(:disabled) { animation: ready 1.2s ease-in-out 2; }
+  @keyframes ready { 50% { background: var(--electric); box-shadow: 0 0 24px rgba(146,137,254,.6); } }
+  .chips { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+           overscroll-behavior-x: contain;
+           mask-image: linear-gradient(90deg, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); }
+  .chip { flex: none; font: 500 clamp(12px, calc(var(--u) * .9), 17px) var(--sans); padding: .55em 1em; border-radius: 999px; min-height: 44px;
+          border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips.locked { opacity: .35; pointer-events: none; }
+
+  /* Launch kit */
+  .kit { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 22px; border: 1px solid var(--line);
+         background: var(--surface); padding: calc(var(--pad) * 1.05) calc(var(--pad) * 1.15); display: flex; flex-direction: column; }
+  #kitBody { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .eyebrow { font: 600 clamp(10px, calc(var(--u) * .78), 14px) var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--purple-200); }
+  .kit .name { font: 800 clamp(28px, calc(var(--u) * 3.6), 70px)/1.12 var(--sans); letter-spacing: -0.03em; margin: .3em 0 .3em; min-height: 1.12em; }
+  /* Room under the name so its descenders (g, p, y) never crowd the tagline. Safari draws Inter a little taller than Chrome. */
+  .kit .tagline { font: 500 clamp(17px, calc(var(--u) * 1.6), 30px)/1.4 var(--sans); letter-spacing: 0; color: var(--muted); min-height: 1.4em;
+                  text-wrap: balance; }
+  .kit .rows { margin-top: calc(var(--gap) * 1.1); display: grid; gap: calc(var(--gap) * .6); }
+  .kit .row { display: grid; grid-template-columns: 5.5em 1fr; gap: 1em; font-size: clamp(14px, calc(var(--u) * 1.15), 22px); line-height: 1.45; }
+  .kit .row .k { font: 600 .66em var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); padding-top: .5em; }
+  .kit .spacer { flex: 1 0 var(--gap); }
+  .kit .built { padding: .8em 1em; border-radius: 14px; background: rgba(93,41,240,.14); border: 1px solid rgba(146,137,254,.3);
+                font-size: clamp(13px, calc(var(--u) * 1.05), 20px); line-height: 1.45; }
+  .kit .built .eyebrow { display: block; margin-bottom: .35em; }
+  .typing::after { content: ""; display: inline-block; width: .45em; height: 1em; margin-left: .12em; vertical-align: -.12em;
+                   background: var(--purple-200); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .empty { margin: auto; text-align: center; color: var(--faint); font-size: clamp(15px, calc(var(--u) * 1.35), 26px); max-width: 24em; }
+  .empty b { display: block; color: var(--text); font-size: 1.35em; margin-bottom: .35em; font-weight: 700; }
+  .notice { margin: auto 0; font-size: clamp(16px, calc(var(--u) * 1.4), 28px); }
+  .notice b { display: block; font-size: 1.5em; margin-bottom: .3em; font-weight: 700; }
+
+  /* Hero image with the voiceover caption laid over it */
+  .stage { position: relative; min-height: 0; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
+  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.04);
+               transition: opacity .8s ease, transform 8s ease-out; }
+  .stage img.show { opacity: 1; transform: scale(1); }
+  .stage .ph { position: absolute; left: 0; right: 0; top: 0; bottom: 30%; display: grid; place-items: center; text-align: center; padding: 2em 3em;
+               color: var(--faint); font: 500 clamp(12px, calc(var(--u) * .95), 18px)/1.6 var(--mono); }
+  .stage.working .ph { color: var(--purple-200); }
+  .stage.working::before { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgba(146,137,254,.10) 50%, transparent 70%) 0 0 / 250% 100%; animation: sheen 1.6s linear infinite; }
+  @keyframes sheen { to { background-position: -250% 0; } }
+  .voice { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: calc(var(--gap) * .9); align-items: center;
+           padding: calc(var(--pad) * 2) calc(var(--pad) * 1.1) calc(var(--pad) * .9);
+           background: linear-gradient(180deg, transparent, rgba(0,0,16,.82) 45%, rgba(0,0,16,.94)); }
+  .eq { flex: none; display: flex; gap: 4px; align-items: center; height: 34px; width: 40px; }
+  .eq i { flex: 1; height: 18%; border-radius: 2px; background: var(--faint); }
+  .voice.playing .eq i { background: var(--purple-200); animation: eq .9s ease-in-out infinite; }
+  .voice.playing .eq i:nth-child(2) { animation-delay: -.3s; } .voice.playing .eq i:nth-child(3) { animation-delay: -.6s; }
+  .voice.playing .eq i:nth-child(4) { animation-delay: -.15s; } .voice.playing .eq i:nth-child(5) { animation-delay: -.45s; }
+  @keyframes eq { 50% { height: 100%; } }
+  .caption { flex: 1; font-size: clamp(15px, calc(var(--u) * 1.3), 26px); line-height: 1.4; color: rgba(244,243,255,.55); }
+  .caption .w.on { color: var(--text); }
+  .caption .hint { font: 500 .72em var(--mono); color: var(--faint); letter-spacing: .06em; }
+  #playBtn { flex: none; font: 600 clamp(13px, calc(var(--u) * 1), 18px) var(--sans); padding: .7em 1.1em; border-radius: 999px; border: 0;
+             background: var(--purple); color: #fff; cursor: pointer; min-height: 44px; }
+
+  /* System strip */
+  .system { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: calc(var(--gap) * 1.4);
+            border-radius: 22px; border: 1px solid var(--line); background: var(--surface); padding: calc(var(--pad) * .65) calc(var(--pad) * 1.1); }
+  .system .title .eyebrow { color: var(--muted); }
+  .system .title .sub { font-size: clamp(12px, calc(var(--u) * .9), 16px); color: var(--faint); margin-top: .2em; white-space: nowrap; }
+  .flow { display: grid; grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1.2fr) 28px minmax(0, 1fr) 16px minmax(0, 1fr); align-items: center; }
+  .node { border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); padding: .55em .85em; opacity: .5;
+          transition: border-color .3s, box-shadow .3s, opacity .3s; min-width: 0; }
+  .node .role { font: 600 clamp(9px, calc(var(--u) * .7), 13px) var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint);
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node .model { font-weight: 600; font-size: clamp(13px, calc(var(--u) * 1.05), 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node .meta { font: 500 clamp(10px, calc(var(--u) * .8), 15px) var(--mono); color: var(--faint); white-space: nowrap; overflow: hidden;
+                text-overflow: ellipsis; min-height: 1.4em; }
+  .node.active { opacity: 1; border-color: var(--purple-200); box-shadow: 0 0 0 4px rgba(146,137,254,.14), 0 0 28px rgba(93,41,240,.45); }
+  .node.active .meta { color: var(--purple-200); }
+  .node.done { opacity: 1; border-color: rgba(95,227,176,.45); } .node.done .meta { color: var(--ok); }
+  .node.fallback { border-color: rgba(255,197,107,.5); } .node.fallback .meta { color: var(--warn); }
+  .node.fail { opacity: 1; border-color: rgba(255,125,138,.5); } .node.fail .meta { color: var(--err); }
+  .wire { height: 2px; background: var(--line); position: relative; overflow: hidden; }
+  .wire.on { background: rgba(146,137,254,.55); }
+  .wire.live::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%;
+                      background: linear-gradient(90deg, transparent, var(--purple-200), transparent); animation: flow 1s linear infinite; }
+  @keyframes flow { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  .plus { text-align: center; color: var(--faint); font: 600 clamp(12px, calc(var(--u) * 1), 18px) var(--mono); }
+  .totals { display: grid; gap: .15em; text-align: right; font: 500 clamp(11px, calc(var(--u) * .85), 16px) var(--mono); color: var(--faint); white-space: nowrap; }
+  .totals b { color: var(--text); font-size: 1.5em; font-weight: 600; }
+  /* Optional "Next step" line, set by NEXT_STEP in .env. It brightens when a run finishes. */
+  .next { grid-column: 1 / -1; display: flex; align-items: baseline; gap: .4em 1.1em; flex-wrap: wrap;
+          margin-top: calc(var(--gap) * -.35); padding-top: calc(var(--pad) * .55); border-top: 1px solid var(--line);
+          font-size: clamp(14px, calc(var(--u) * 1.1), 22px); color: var(--muted); transition: color .6s; }
+  .next .eyebrow { color: var(--purple-200); }
+  .next .link { font: 600 .85em var(--mono); color: var(--purple-200); margin-left: auto; white-space: nowrap; }
+  .next.lit { color: var(--text); }
+  .next.lit .eyebrow { color: #fff; background: var(--purple); padding: .25em .6em; border-radius: 999px; }
+
+  /* Optional raffle button, set by RAFFLE_URL in .env. Opens a QR code visitors scan with their own phone. */
+  #raffleBtn { flex: none; font: 700 clamp(14px, calc(var(--u) * 1.1), 22px) var(--sans); padding: .6em 1.2em; border-radius: 999px; min-height: 48px;
+               border: 2px solid var(--purple-200); background: rgba(93,41,240,.18); color: var(--text); cursor: pointer; white-space: nowrap;
+               touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  @media (hover: hover) { #raffleBtn:hover { background: var(--purple); border-color: var(--purple); } }
+  #raffleBtn:active { background: var(--purple); border-color: var(--purple); }
+  /* Locked until the visitor finishes a launch kit of their own. */
+  #raffleBtn.locked { border-color: var(--line); background: var(--surface); color: var(--faint); }
+  @media (hover: hover) { #raffleBtn.locked:hover { background: var(--surface); border-color: var(--line); } }
+  #raffleBtn.unlocked { animation: unlock 1.4s ease-in-out 3; }
+  @keyframes unlock { 50% { background: var(--purple); border-color: var(--purple); box-shadow: 0 0 28px rgba(146,137,254,.6); } }
+  .raffle-hint { position: fixed; z-index: 6; right: calc(var(--pad) * 1.3); top: calc(var(--pad) + 64px); max-width: 22em;
+                 padding: .7em 1em; border-radius: 14px; background: var(--purple); color: #fff; text-align: center;
+                 font: 600 clamp(13px, calc(var(--u) * 1), 19px)/1.35 var(--sans); box-shadow: 0 8px 30px rgba(0,0,16,.5); }
+  #prompt.nudge { animation: nudge .5s ease-in-out 2; border-color: var(--purple-200); }
+  @keyframes nudge { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  /* Raffle panel: the HubSpot form embedded full screen, a big Back button, and a QR code for visitors who'd rather use their phone. */
+  .raffle { position: fixed; inset: 0; z-index: 20; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--gap);
+            padding: max(var(--pad), env(safe-area-inset-top)) max(calc(var(--pad) * 1.3), env(safe-area-inset-right))
+                     max(var(--pad), env(safe-area-inset-bottom)) max(calc(var(--pad) * 1.3), env(safe-area-inset-left));
+            background: rgba(0,0,16,.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .raffle .bar { display: flex; align-items: center; gap: calc(var(--gap) * 1.2); }
+  .raffle .back { flex: none; font: 700 clamp(16px, calc(var(--u) * 1.3), 26px) var(--sans); padding: 0 1.3em; min-height: 56px; border: 0; border-radius: 999px;
+                  background: var(--purple); color: #fff; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .raffle .back:active { background: var(--electric); }
+  @media (hover: hover) { .raffle .back:hover { background: var(--electric); } }
+  .raffle h2 { margin: 0; font: 800 clamp(22px, calc(var(--u) * 2.3), 46px)/1.1 var(--sans); letter-spacing: -0.02em; }
+  .raffle .body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: calc(var(--gap) * 1.4); min-height: 0; }
+  .raffle .form { position: relative; min-height: 0; border-radius: 22px; overflow: hidden; background: #0d0630; }
+  .raffle .slot { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .raffle .slot iframe { width: 100%; border: 0; }
+  .raffle .slot > iframe.share { height: 100%; background: #fff; }
+  /* Covers the form until HubSpot says it has drawn, so a slow or failed load never looks like a blank panel. */
+  .raffle .wait { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1em; padding: 2em;
+                  text-align: center; background: #0d0630; color: var(--muted); font-size: clamp(16px, calc(var(--u) * 1.4), 26px); }
+  .raffle .wait[hidden] { display: none; }
+  .raffle .wait .spin { width: 1.8em; height: 1.8em; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--purple); animation: spin .8s linear infinite; }
+  .raffle .wait button { font: 700 1em var(--sans); padding: .6em 1.4em; border: 0; border-radius: 999px; background: var(--purple); color: #fff; cursor: pointer; touch-action: manipulation; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .raffle .phone { align-self: start; width: clamp(180px, calc(var(--u) * 17), 320px); text-align: center; padding: calc(var(--pad) * .9);
+                   border-radius: 22px; background: var(--surface); border: 1px solid var(--line); }
+  .raffle .phone p { margin: .5em 0 .9em; color: var(--muted); font-size: clamp(13px, calc(var(--u) * 1.05), 20px); line-height: 1.35; }
+  .raffle .phone img { display: block; width: 100%; height: auto; border-radius: 12px; background: #fff; }
+  @media (max-width: 1000px), (max-aspect-ratio: 5/4) { .raffle .body { grid-template-columns: minmax(0, 1fr); } .raffle .phone { display: none; } }
+  @media (max-width: 560px) { .raffle h2 { display: none; } }
+
+  .banner { position: fixed; left: 50%; top: calc(var(--pad) * .55); transform: translate(-50%, -180%); opacity: 0; z-index: 5;
+            transition: transform .4s, opacity .4s; padding: .5em 1.2em; border-radius: 999px; background: var(--purple); color: #fff;
+            font: 600 clamp(13px, calc(var(--u) * 1), 19px) var(--sans); white-space: nowrap; }
+  .banner.show { transform: translate(-50%, 0); opacity: 1; }
+  body.attract header h1 { visibility: hidden; }
+  /* /replays: a display-only booth screen. No input, no raffle button, just the replay loop. */
+  body.display form, body.display .chips, body.display #raffleBtn { display: none !important; }
+  body.display, body.display * { cursor: none !important; }
+
+  .staff { position: fixed; right: 12px; bottom: 12px; z-index: 10; display: none; gap: 8px; align-items: center; padding: 8px 10px;
+           border-radius: 12px; background: rgba(19,17,53,.96); border: 1px solid var(--line); font: 500 13px var(--mono); color: var(--muted); }
+  body.is-staff .staff { display: flex; }
+  .staff button, .staff select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* Tablet portrait, phones, and narrow browser windows: one column that scrolls. The image comes first,
+     straight under the input, so the visitor sees something happen without scrolling. */
+  @media (max-width: 1000px), (max-aspect-ratio: 5/4) {
+    :root { --u: min(1.5vw, 1.5vh); }
+    body { overflow-x: hidden; overflow-y: auto; }
+    .app { height: auto; min-height: 100vh; min-height: 100dvh; grid-template-rows: auto auto auto; align-content: start; }
+    main { display: flex; flex-direction: column; gap: var(--gap); }
+    .left { display: contents; }
+    form { order: 1; } .chips { order: 2; } .stage { order: 3; aspect-ratio: 16 / 9; flex: none; } .kit { order: 4; }
+    .kit { flex: none; overflow: visible; min-height: 0; }
+    .kit .empty { padding: 1.5em 0; }
+    .kit .spacer { flex-basis: var(--gap); }
+    .system { grid-template-columns: minmax(0, 1fr) auto; gap: var(--gap); }
+    .system .title { grid-column: 1; } .totals { grid-column: 2; grid-row: 1; }
+    .flow { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .wire, .plus { display: none; }
+    .node .role { white-space: normal; }
+  }
+  /* Tablet landscape (iPad held sideways): the screen is short, so the kit had to shrink to fit and read as cramped.
+     Give the kit the wider column, tighten the spacing around it, and drop the strip's subtitle so model names fit.
+     Touch screens only, so laptops keep the original layout. */
+  @media (pointer: coarse) and (min-width: 1001px) and (min-aspect-ratio: 5/4) and (max-height: 1100px) {
+    :root { --pad: clamp(14px, calc(var(--u) * 1.8), 36px); --gap: clamp(10px, calc(var(--u) * 1.25), 24px); }
+    main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: calc(var(--gap) * 1.4); }
+    .kit { padding: calc(var(--pad) * .95) calc(var(--pad) * 1.05); }
+    .kit .name { margin-top: .2em; }
+    .kit .rows { margin-top: calc(var(--gap) * .9); gap: calc(var(--gap) * .5); }
+    .kit .row { grid-template-columns: 4.6em 1fr; gap: .8em; }
+    .system { gap: var(--gap); padding: calc(var(--pad) * .55) calc(var(--pad) * .9); }
+    .system .title .sub { display: none; }
+    .flow { grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1.35fr) 18px minmax(0, 1fr) 12px minmax(0, 1fr); }
+  }
+  /* Tablet portrait (iPad): a little more room for the image and bigger type, since it's read at arm's length. */
+  @media (min-width: 700px) and (max-aspect-ratio: 5/4) {
+    :root { --u: min(1.25vw, 1.25vh); }
+    .flow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  /* Phones */
+  @media (max-width: 560px) {
+    :root { --pad: 14px; --gap: 12px; }
+    header { flex-wrap: wrap; gap: 8px 14px; }
+    header .divider { display: none; }
+    header h1 { order: 3; flex-basis: 100%; font-size: 22px; }
+    .today b { font-size: 22px; display: inline; margin-right: .3em; }
+    .today span { font-size: 12px; }
+    #go { padding: 0 .9em; }
+    .stage .ph { padding: 1em 1.4em; bottom: 35%; }
+    .voice { padding: 2.2em 14px 12px; }
+    .eq { display: none; }
+    .kit { padding: 18px; border-radius: 18px; } .stage, .system { border-radius: 18px; }
+    .kit .row { grid-template-columns: 1fr; gap: .1em; }
+    .kit .row .k { padding-top: 0; }
+    .system .title .sub { white-space: normal; }
+    body.attract .app { padding-top: 64px; }
+    .banner { font-size: 13px; white-space: normal; text-align: center; width: calc(100% - 28px); border-radius: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="banner" id="banner">Replay of a launch kit made at this booth. Type your own idea to go live.</div>
+<div class="app">
+  <header>
+    <img src="/static/logo.svg" alt="Runpod" />
+    <div class="divider"></div>
+    <h1>One idea in. A whole AI system out.</h1>
+    <div class="today"><b id="today">0</b><span>launch kits made today</span></div>
+    <button id="raffleBtn" type="button" hidden>🎟️ Enter the raffle</button>
+    <div class="raffle-hint" id="raffleHint" hidden>Launch an idea first. The raffle unlocks when your launch kit is done.</div>
+  </header>
+
+  <main>
+    <section class="left">
+      <form id="f" autocomplete="off">
+        <label class="sr" for="prompt">Your idea</label>
+        <input id="prompt" maxlength="200" placeholder="Type a one-line startup idea…" />
+        <button id="go" type="submit">Launch it</button>
+      </form>
+      <div class="chips" id="chips"></div>
+
+      <article class="kit" id="kit" aria-live="polite">
+        <div class="empty" id="empty"><b>Your launch kit appears here.</b>A language model writes it, and hands off to an image model and a voice model while it works.</div>
+        <div id="kitBody" hidden>
+          <div class="eyebrow" id="kEyebrow">Launch kit</div>
+          <div class="name" id="kName"></div>
+          <div class="tagline" id="kTagline"></div>
+          <div class="rows">
+            <div class="row"><span class="k">What</span><span id="kWhat"></span></div>
+            <div class="row"><span class="k">Who</span><span id="kWho"></span></div>
+            <div class="row"><span class="k">Why now</span><span id="kWhy"></span></div>
+          </div>
+          <div class="spacer"></div>
+          <div class="built" id="kBuiltWrap" hidden><span class="eyebrow">Built on Runpod</span><span id="kBuilt"></span></div>
+        </div>
+        <div class="notice" id="notice" hidden></div>
+      </article>
+    </section>
+
+    <section class="stage" id="stage">
+      <img id="heroImg" alt="Generated hero image" />
+      <div class="ph" id="heroPh">The hero image appears here.</div>
+      <div class="voice" id="voice">
+        <div class="eq"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="caption" id="caption"><span class="hint">VOICEOVER</span></div>
+        <button id="playBtn" type="button" hidden>▶ Play voiceover</button>
+      </div>
+      <audio id="audio" preload="auto" playsinline></audio>
+    </section>
+  </main>
+
+  <section class="system" aria-label="Live system">
+    <div class="title"><div class="eyebrow">Live system</div><div class="sub">Every model runs on Runpod</div></div>
+    <div class="flow">
+      <div class="node" id="nSafety"><div class="role">1 · Safety check</div><div class="model">GLM-5.3</div><div class="meta"></div></div>
+      <div class="wire" id="w1"></div>
+      <div class="node" id="nDirector"><div class="role">2 · Director writes</div><div class="model" id="mDirector">Kimi K3.1 Pro Highspeed</div><div class="meta"></div></div>
+      <div class="wire" id="w2"></div>
+      <div class="node" id="nImage"><div class="role">3 · Image</div><div class="model" id="mImage">Pruna P-Image</div><div class="meta"></div></div>
+      <div class="plus">+</div>
+      <div class="node" id="nVoice"><div class="role">3 · Voice</div><div class="model" id="mVoice">Chatterbox Turbo</div><div class="meta"></div></div>
+    </div>
+    <div class="totals"><b id="tTime">0.0s</b><span><span id="tCalls">0</span> model calls · <span id="tCost">$0.000</span></span></div>
+    <div class="next" id="next" hidden><span class="eyebrow">Next step</span><span id="nextText"></span><span class="link" id="nextLink"></span></div>
+  </section>
+</div>
+
+<div class="raffle" id="raffle" hidden role="dialog" aria-modal="true" aria-labelledby="raffleTitle">
+  <div class="bar">
+    <button class="back" id="raffleClose" type="button">← Back to the demo</button>
+    <h2 id="raffleTitle">Enter the raffle</h2>
+  </div>
+  <div class="body">
+    <div class="form">
+      <div class="slot" id="raffleSlot"></div>
+      <div class="wait" id="raffleWait" hidden role="status">
+        <div class="spin" id="raffleSpin"></div>
+        <div id="raffleWaitText">Loading the raffle form…</div>
+        <button type="button" id="raffleRetry" hidden>↻ Try again</button>
+      </div>
+    </div>
+    <aside class="phone">
+      <div class="eyebrow">Prefer your phone?</div>
+      <p id="raffleText"></p>
+      <img id="raffleQr" alt="QR code to open the raffle form on your phone" />
+    </aside>
+  </div>
+</div>
+
+<div class="staff" id="staff">
+  <span>staff</span>
+  <select id="brainSel" title="Director model"></select>
+  <button id="btnAttract" type="button">attract now</button>
+  <button id="btnUnlock" type="button" title="Unlock the raffle without a run, e.g. if the models are down">unlock raffle</button>
+  <button id="btnRemove" type="button" title="Remove the run on screen from the replay loop">remove from replays</button>
+  <span id="staffInfo"></span>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const STAFF = params.get("staff") === "1";
+const DISPLAY = location.pathname.replace(/\/+$/, "") === "/replays";   // display-only booth screen
+if (DISPLAY) document.body.classList.add("display");
+const ATTRACT_AUDIO = params.get("attractAudio") === "1";
+const IDLE_MS = +(params.get("idle") || 60000);   // idle time before attract mode starts
+const HOLD_MS = +(params.get("hold") || 75000);   // how long a finished live run stays on screen
+/* Staff panel: if the server has STAFF_PASSWORD set, ask for it once per browser tab and check it first. */
+let staffPw = sessionStorage.getItem("staffPw") || "";
+const staffHeaders = () => (staffPw ? { "X-Staff-Password": staffPw } : {});
+async function unlockStaff() {
+  for (let tries = 0; tries < 3; tries++) {
+    const r = await fetch("/api/staff", { headers: staffHeaders() }).catch(() => null);
+    if (r && r.ok) { sessionStorage.setItem("staffPw", staffPw); document.body.classList.add("is-staff"); return; }
+    staffPw = prompt(tries ? "Wrong password. Staff password:" : "Staff password:") || "";
+    if (!staffPw) break;
+  }
+  sessionStorage.removeItem("staffPw"); staffPw = "";
+}
+if (STAFF) unlockStaff();
+
+const IDEAS = [
+  "A plant that texts you when it's thirsty",
+  "A karaoke coach for engineers",
+  "Bedtime stories starring your dog",
+  "An AI sous-chef for your leftovers",
+  "A swap shop for conference swag",
+];
+
+/* ---------------- state ---------------- */
+let cfg = { brains: {}, default_brain: "glm" };
+let brain = "glm";
+let mode = "idle";          // idle | live | replay
+let run = null;
+let controller = null;
+let lastInput = Date.now();
+let replayTimers = [], replayQueue = [];
+let currentRunId = null;
+
+/* ---------------- audio: Safari only allows play() during a tap, so unlock the element on the first one ---------------- */
+const audio = $("audio");
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+let audioUnlocked = false;
+function unlockAudio() {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  try {
+    audio.muted = true; audio.src = SILENT;
+    const p = audio.play();
+    if (p) p.then(() => { audio.pause(); audio.muted = false; }).catch(() => { audioUnlocked = false; audio.muted = false; });
+  } catch { audioUnlocked = false; }
+  try { if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch {}
+}
+/* Last resort if the voice model is busy: the browser reads the script, and the diagram says so. */
+function browserSpeak(text) {
+  if (!("speechSynthesis" in window) || !text) return false;
+  const words = $("caption").querySelectorAll(".w");
+  const starts = []; let pos = 0;
+  text.split(/\s+/).filter(Boolean).forEach((w) => { const i = text.indexOf(w, pos); starts.push(i); pos = i + w.length; });
+  const u = new SpeechSynthesisUtterance(text); u.rate = 1.03;
+  u.onstart = () => $("voice").classList.add("playing");
+  u.onboundary = (e) => { const k = starts.filter(x => x <= e.charIndex).length; words.forEach((w, i) => w.classList.toggle("on", i < k)); };
+  u.onend = () => { $("voice").classList.remove("playing"); words.forEach(w => w.classList.add("on")); };
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  return true;
+}
+["pointerdown", "keydown", "touchstart"].forEach(e => addEventListener(e, unlockAudio, { passive: true }));
+function playVoice(url, muted) {
+  $("playBtn").hidden = true;
+  audio.src = url; audio.muted = !!muted;
+  const p = audio.play();
+  if (p) p.catch(() => { if (!muted) $("playBtn").hidden = false; });  // never fail silently: offer tap-to-play
+}
+$("playBtn").onclick = () => { $("playBtn").hidden = true; audio.muted = false; audio.currentTime = 0; audio.play().catch(() => {}); };
+
+/* ---------------- setup ---------------- */
+IDEAS.forEach((t) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.textContent = t;
+  /* A suggestion fills the box instead of launching, so visitors can make it their own first. */
+  b.onclick = () => {
+    const i = $("prompt"); i.value = t; i.focus(); i.setSelectionRange(t.length, t.length);
+    $("go").classList.remove("ready"); void $("go").offsetWidth; $("go").classList.add("ready");
+  };
+  $("chips").appendChild(b);
+});
+
+fetch("/api/config").then(r => r.json()).then(c => {
+  cfg = c; brain = c.default_brain;
+  $("today").textContent = c.today;
+  $("mImage").textContent = c.image; $("mVoice").textContent = c.tts;
+  $("mDirector").textContent = c.brains[brain];
+  Object.entries(c.brains).forEach(([k, label]) => {
+    const o = document.createElement("option"); o.value = k; o.textContent = label; $("brainSel").appendChild(o);
+  });
+  $("brainSel").value = brain;
+  if (c.next_step) { $("nextText").textContent = c.next_step; $("nextLink").textContent = c.next_step_link || ""; $("next").hidden = false; requestAnimationFrame(fitKit); }
+  if (c.raffle) {
+    $("raffleText").textContent = c.raffle_text;
+    $("raffleQr").src = "/api/raffle-qr.svg"; $("raffleBtn").hidden = false; lockRaffle();
+    if (!DISPLAY) loadHubSpot();
+  }
+  if (!c.has_key) showNotice("Setup needed", "RUNPOD_API_KEY is not set on the server. Add it to .env and restart.");
+}).catch(() => {});
+/* Several iPads share one server: refresh the booth-wide counter so they all show the same number. */
+setInterval(() => { fetch("/api/today").then(r => r.json()).then(d => { $("today").textContent = d.today; }).catch(() => {}); }, 20000);
+$("brainSel").onchange = (e) => { brain = e.target.value; $("mDirector").textContent = cfg.brains[brain]; };
+$("btnAttract").onclick = () => startAttract();
+$("btnRemove").onclick = async () => {
+  if (!currentRunId) return;
+  const r = await fetch(`/api/runs/${currentRunId}`, { method: "DELETE", headers: staffHeaders() });
+  $("staffInfo").textContent = r.ok ? `removed ${currentRunId}` : "not allowed: check the staff password";
+};
+
+/* ---------------- rendering ---------------- */
+const NODES = ["nSafety", "nDirector", "nImage", "nVoice"];
+function node(id, cls, meta) {
+  const n = $(id); n.classList.remove("active", "done", "fail", "fallback");
+  if (cls) cls.split(" ").forEach(c => n.classList.add(c));
+  if (meta !== undefined) n.querySelector(".meta").textContent = meta;
+}
+function wire(id, state) { const w = $(id); w.classList.toggle("live", state === "live"); w.classList.toggle("on", !!state); }
+const secs = (ms) => (ms / 1000).toFixed(1) + "s";
+const money = (x) => "$" + x.toFixed(3);
+
+function resetScreen() {
+  run = { text: "", cost: 0, calls: 0, t0: performance.now(), done: false, voiceSet: false, painting: false, blocked: false };
+  $("empty").hidden = true; $("notice").hidden = true; $("kitBody").hidden = false;
+  ["kName", "kTagline", "kWhat", "kWho", "kWhy", "kBuilt"].forEach(id => { $(id).textContent = ""; $(id).classList.remove("typing"); });
+  $("kBuiltWrap").hidden = true; $("next").classList.remove("lit");
+  $("heroImg").classList.remove("show"); $("heroImg").removeAttribute("src");
+  $("stage").classList.remove("working"); $("heroPh").hidden = false; $("heroPh").textContent = "The hero image appears here.";
+  $("voice").classList.remove("playing"); $("caption").innerHTML = '<span class="hint">VOICEOVER</span>'; $("playBtn").hidden = true;
+  audio.pause(); try { speechSynthesis.cancel(); } catch {}
+  NODES.forEach(n => node(n, "", "")); ["w1", "w2"].forEach(w => wire(w, ""));
+  $("tTime").textContent = "0.0s"; $("tCalls").textContent = "0"; $("tCost").textContent = "$0.000";
+}
+function showEmpty() { $("kitBody").hidden = true; $("notice").hidden = true; $("empty").hidden = false; }
+function showNotice(title, body) {
+  $("empty").hidden = true; $("kitBody").hidden = true; $("notice").hidden = false;
+  $("notice").innerHTML = "<b></b><span></span>";
+  $("notice").querySelector("b").textContent = title; $("notice").querySelector("span").textContent = body;
+}
+function addCost(x) { if (typeof x === "number" && x > 0) { run.cost += x; $("tCost").textContent = money(run.cost); } }
+function addCall() { run.calls++; $("tCalls").textContent = run.calls; }
+
+/* Scale the launch kit down just enough to fit its card, so nothing is ever cut off on smaller screens. */
+if (matchMedia("(max-width: 560px)").matches) $("prompt").placeholder = "Type a startup idea…";
+
+/* Measures where the last line of the kit actually ends on screen against the inside of the card (above its bottom
+   padding). scrollHeight ignores that padding, and Safari reports it differently for zoomed content, which let the
+   "Built on Runpod" box run into the card's bottom edge on iPads. */
+function fitKit() {
+  const body = $("kitBody"), kit = $("kit");
+  if (body.hidden) return;
+  const inner = () => kit.getBoundingClientRect().bottom - parseFloat(getComputedStyle(kit).paddingBottom) * 0.6;
+  const last = () => { let b = 0; for (const el of body.children) if (!el.hidden && el.getBoundingClientRect().height) b = Math.max(b, el.getBoundingClientRect().bottom); return b; };
+  let z = 1; body.style.zoom = 1;
+  while (last() > inner() && z > 0.55) { z -= 0.03; body.style.zoom = z; }
+}
+addEventListener("resize", fitKit);
+addEventListener("orientationchange", () => setTimeout(fitKit, 300));
+if (document.fonts) document.fonts.ready.then(fitKit);
+
+/* The director streams labelled lines. Kit fields go in the card; IMAGE and VOICEOVER are its
+   instructions to the other models, shown on the stage while they're being written. */
+const FIELDS = { "NAME": "kName", "TAGLINE": "kTagline", "WHAT": "kWhat", "WHO": "kWho", "WHY NOW": "kWhy", "BUILT ON RUNPOD": "kBuilt" };
+function renderKit(final) {
+  const fields = {}; let last = null;
+  run.text.split("\n").forEach((raw) => {
+    const line = raw.replace(/\*\*/g, "").replace(/^\s*[-*•#]+\s*/, "").trim();
+    const m = line.match(/^([A-Za-z' ]{2,20}?)\s*:\s*(.*)$/);
+    if (!m) return;
+    const key = m[1].trim().toUpperCase();
+    fields[key] = m[2]; last = key;
+  });
+  Object.entries(FIELDS).forEach(([k, id]) => { $(id).textContent = fields[k] || ""; $(id).classList.toggle("typing", !final && last === k); });
+  $("kBuiltWrap").hidden = !fields["BUILT ON RUNPOD"];
+  fitKit();
+  if (fields.IMAGE && !run.painting && !$("heroImg").classList.contains("show")) $("heroPh").textContent = `Image brief: “${fields.IMAGE}”`;
+  if (fields.VOICEOVER && !run.voiceSet) $("caption").textContent = fields.VOICEOVER;
+}
+
+function setCaption(text) {
+  run.voiceSet = true; run.voiceText = text;
+  $("caption").innerHTML = "";
+  text.split(/\s+/).filter(Boolean).forEach((w) => {
+    const s = document.createElement("span"); s.className = "w"; s.textContent = w + " "; $("caption").appendChild(s);
+  });
+}
+function karaoke() {
+  const words = $("caption").querySelectorAll(".w");
+  if (!audio.duration || !isFinite(audio.duration) || !words.length) return;
+  const k = Math.ceil((audio.currentTime / audio.duration) * words.length);
+  words.forEach((w, i) => w.classList.toggle("on", i < k));
+}
+audio.addEventListener("timeupdate", karaoke);
+audio.addEventListener("play", () => { if (audio.src !== SILENT) $("voice").classList.add("playing"); });
+["pause", "ended"].forEach(e => audio.addEventListener(e, () => { $("voice").classList.remove("playing"); karaoke(); }));
+
+/* ---------------- events (shared by live runs and replays) ---------------- */
+function handle(ev, replay) {
+  if (replay && ev.t) $("tTime").textContent = secs(ev.t);
+  switch (ev.type) {
+    case "safety_start": node("nSafety", "active", "checking…"); addCall(); break;
+    case "safety_done":
+      node("nSafety", ev.ok ? "done" : "fail", `${ev.note} · ${secs(ev.ms)}`); addCost(ev.cost); wire("w1", "on"); break;
+    case "llm_start":
+      $("mDirector").textContent = ev.model; addCall(); node("nDirector", "active", "thinking…"); wire("w1", "live"); break;
+    case "first_token": node("nDirector", "active", `first word ${secs(ev.ms)}`); break;
+    case "text": run.text += ev.text; renderKit(false); break;
+    case "llm_done":
+      node("nDirector", ev.ok ? "done" : "fail", ev.ok ? `${secs(ev.ms)}${ev.tokens_out ? ` · ${ev.tokens_out} tokens` : ""}` : "took too long");
+      addCost(ev.cost); wire("w1", "on"); renderKit(true); break;
+    case "launch": {
+      const id = ev.name === "make_image" ? "nImage" : "nVoice";
+      wire("w2", "live");
+      node(id, "active" + (ev.fallback ? " fallback" : ""), `${ev.fallback ? "fallback · " : ""}started at ${secs(ev.ms)}`);
+      break;
+    }
+    case "tool_start": {
+      addCall();
+      if (ev.name === "make_image") {
+        run.painting = true; $("stage").classList.add("working");
+        $("heroPh").textContent = `${ev.model} is painting: “${(ev.args && ev.args.prompt) || ""}”`;
+      }
+      if (ev.name === "speak" && ev.args && ev.args.text) setCaption(ev.args.text);
+      break;
+    }
+    case "tool_done": {
+      const id = ev.name === "make_image" ? "nImage" : "nVoice";
+      node(id, "done" + (ev.fallback ? " fallback" : ""), `${secs(ev.ms)}${ev.cost ? ` · ${money(ev.cost)}` : ""}${ev.hedged ? " · retried" : ""}`);
+      addCost(ev.cost); wire("w2", "on");
+      if (ev.kind === "image") {
+        const img = $("heroImg");
+        img.onload = () => { $("stage").classList.remove("working"); $("heroPh").hidden = true; img.classList.add("show"); };
+        img.src = ev.url;
+      }
+      if (ev.kind === "audio") {
+        if (ev.caption && !run.voiceSet) setCaption(ev.caption);
+        playVoice(ev.url, replay && !ATTRACT_AUDIO);
+      }
+      break;
+    }
+    case "tool_error": {
+      const id = ev.name === "make_image" ? "nImage" : "nVoice";
+      node(id, "fail", ev.error === "timed out" ? "took too long" : "failed");
+      if (ev.name === "make_image") { $("stage").classList.remove("working"); $("heroPh").textContent = "The image model was busy this time."; }
+      else if (!replay && run.voiceText && browserSpeak(run.voiceText)) node(id, "fail", "busy · browser voice instead");
+      else $("caption").innerHTML = '<span class="hint">THE VOICE MODEL WAS BUSY THIS TIME</span>';
+      break;
+    }
+    case "moderated":
+      run.blocked = true;
+      node("nSafety", "fail", "redirected");
+      showNotice("Let's keep it booth-friendly.", "Try another idea, or tap one of the suggestions.");
+      break;
+    case "fatal": run.blocked = true; showNotice("One moment.", ev.error); break;
+    case "error": if (!run.text) showNotice("The models are warming up.", "Give it a few seconds and try again."); break;
+    case "stats": $("today").textContent = ev.today; break;
+    case "done":
+      run.done = true; currentRunId = ev.run_id || currentRunId;
+      $("tTime").textContent = secs(ev.ms); ["w1", "w2"].forEach(w => wire(w, $(w).classList.contains("on") ? "on" : ""));
+      renderKit(true); $("next").classList.add("lit"); break;
+  }
+}
+
+/* ---------------- live runs ---------------- */
+async function start() {
+  const prompt = $("prompt").value.trim();
+  if (!prompt || mode === "live") return;
+  unlockAudio();
+  stopAttract();
+  mode = "live"; lastInput = Date.now();
+  $("go").disabled = true; $("prompt").disabled = true; $("chips").classList.add("locked");
+  resetScreen();
+  const tick = setInterval(() => { if (!run.done) $("tTime").textContent = secs(performance.now() - run.t0); }, 100);
+  controller = new AbortController();
+  try {
+    const res = await fetch("/api/relay", { method: "POST", signal: controller.signal,
+      headers: { "Content-Type": "application/json", ...staffHeaders() }, body: JSON.stringify({ prompt, brain }) });
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
+    while (true) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+        if (chunk.startsWith("data: ")) handle(JSON.parse(chunk.slice(6)), false);
+      }
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") showNotice("Connection hiccup.", "The booth lost its connection for a second. Try again.");
+  }
+  clearInterval(tick);
+  if (!run.done) handle({ type: "done", ms: performance.now() - run.t0 }, false);
+  if (!run.blocked && run.text.trim()) unlockRaffle();   // the visitor finished a launch kit of their own
+  mode = "idle"; lastInput = Date.now();
+  $("go").disabled = false; $("prompt").disabled = false; $("prompt").value = ""; $("chips").classList.remove("locked");
+  $("prompt").focus();
+}
+$("f").onsubmit = (e) => { e.preventDefault(); start(); };
+
+/* ---------------- attract mode: replay saved runs ---------------- */
+async function startAttract() {
+  if (mode === "live") return;
+  lockRaffle();   // attract mode means the last visitor has gone
+  mode = "replay"; document.body.classList.add("hide-cursor", "attract"); $("banner").classList.add("show");
+  if (!replayQueue.length) {
+    try { replayQueue = (await (await fetch("/api/runs")).json()).sort(() => Math.random() - .5); } catch { replayQueue = []; }
+  }
+  if (!replayQueue.length) { stopAttract(); if (DISPLAY) setTimeout(startAttract, 10000); return; }
+  const id = replayQueue.shift();
+  let data;
+  try { data = await (await fetch(`/api/runs/${id}`)).json(); } catch { stopAttract(); if (DISPLAY) setTimeout(startAttract, 10000); return; }
+  if (mode !== "replay") return;
+  currentRunId = id;
+  resetScreen(); $("prompt").value = data.prompt;
+  if (DISPLAY) $("kEyebrow").textContent = `Launch kit · “${data.prompt}”`;   // the input box is hidden here
+  let t = 0, prev = 0;
+  data.events.forEach((ev) => {
+    t += Math.min((ev.t || 0) - prev, 1800); prev = ev.t || 0;
+    replayTimers.push(setTimeout(() => { if (mode === "replay") handle(ev, true); }, t));
+  });
+  replayTimers.push(setTimeout(() => { if (mode === "replay") { $("prompt").value = ""; startAttract(); } }, t + 14000));
+}
+function stopAttract() {
+  replayTimers.forEach(clearTimeout); replayTimers = [];
+  if (mode === "replay") { mode = "idle"; audio.pause(); $("prompt").value = ""; }
+  document.body.classList.remove("hide-cursor", "attract"); $("banner").classList.remove("show");
+}
+function wake() {
+  if (DISPLAY) return;   // the display screen keeps looping whatever happens
+  lastInput = Date.now();
+  document.body.classList.remove("hide-cursor");
+  if (mode === "replay") { stopAttract(); resetScreen(); showEmpty(); $("prompt").focus(); }
+}
+["keydown", "pointerdown", "touchstart"].forEach(e => addEventListener(e, wake, { passive: true }));
+addEventListener("mousemove", () => { lastInput = Date.now(); document.body.classList.remove("hide-cursor"); }, { passive: true });
+setInterval(() => {
+  const idle = Date.now() - lastInput;
+  if (mode === "idle" && $("raffle").hidden && idle > (run && run.done ? HOLD_MS : IDLE_MS)) startAttract();
+  if (mode === "idle" && idle > 4000) document.body.classList.add("hide-cursor");
+}, 1000);
+
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("raffle").hidden) { closeRaffle(); return; }
+  if (e.key === "Escape" && mode === "live" && controller) controller.abort();
+});
+
+/* ---------------- raffle: the entry form embedded on screen, plus a QR code for visitors who'd rather use their phone ----------------
+   The form is loaded fresh each time it opens and cleared when it closes, so the next visitor never sees someone else's entry.
+   Typing inside the form can't be seen from this page, so the panel only closes on its own after a long quiet spell. */
+const RAFFLE_MS = 180000;
+let raffleTimer = null;
+function armRaffleTimer() { clearTimeout(raffleTimer); raffleTimer = setTimeout(closeRaffle, RAFFLE_MS); }
+/* With a HubSpot share link, the form is embedded with HubSpot's own script, which fires "on-ready" once the form has
+   drawn. A loading cover stays up until then. If the form hasn't drawn after 8 seconds it's rebuilt, up to 3 tries,
+   then the panel says so with a "Try again" button, so a hiccup on the booth Wi-Fi never leaves a blank panel.
+   Each open builds a fresh form, so the next visitor never sees someone else's entry. */
+const RAFFLE_READY_MS = 8000, RAFFLE_AFTER_SUBMIT_MS = 10000;   // each retry waits a little longer: 8s, 12s, 16s
+let raffleTry = 0, raffleWatch = null, hsScript = null;
+function loadHubSpot() {   // fetched once at page load so the first raffle opens quickly
+  if (!cfg.raffle_embed || (hsScript && !hsScript.failed)) return;
+  if (hsScript) hsScript.remove();
+  const r = cfg.raffle_embed;
+  hsScript = document.createElement("script");
+  hsScript.src = `https://js${r.region === "na1" ? "" : "-" + r.region}.hsforms.net/forms/embed/${r.portal}.js`;
+  hsScript.defer = true; hsScript.onerror = () => { hsScript.failed = true; };
+  document.head.appendChild(hsScript);
+}
+function raffleWaiting(text, retry) {
+  $("raffleWait").hidden = !text; $("raffleWaitText").textContent = text || "";
+  $("raffleRetry").hidden = !retry; $("raffleSpin").hidden = !!retry;
+}
+function mountRaffle() {
+  clearTimeout(raffleWatch);
+  const slot = $("raffleSlot"); slot.textContent = ""; slot.scrollTop = 0;
+  const r = cfg.raffle_embed;
+  if (r && raffleTry < 3) {
+    loadHubSpot();   // in case the script failed to load earlier
+    const d = document.createElement("div"); d.className = "hs-form-frame";
+    d.dataset.region = r.region; d.dataset.portalId = r.portal; d.dataset.formId = r.form;
+    slot.appendChild(d);
+    raffleWaiting(raffleTry ? "Still loading. Trying again…" : "Loading the raffle form…");
+    raffleWatch = setTimeout(() => { raffleTry++; mountRaffle(); }, RAFFLE_READY_MS * (1 + raffleTry / 2));
+  } else if (!r) {
+    // Not a HubSpot share link: show it in a plain iframe. There's no way to tell when it has drawn.
+    const f = document.createElement("iframe"); f.className = "share"; f.title = "Raffle entry form";
+    f.src = cfg.raffle_url; slot.appendChild(f); raffleWaiting(null);
+  } else {
+    slot.textContent = "";
+    raffleWaiting(innerWidth > 1000 ? "The form won't load right now. Scan the QR code to enter on your phone, or try again."
+                                    : "The form won't load right now. Check the Wi-Fi and try again.", true);
+  }
+}
+addEventListener("hs-form-event:on-ready", () => {
+  if ($("raffle").hidden || !$("raffleSlot").querySelector(".hs-form-frame")) return;
+  clearTimeout(raffleWatch); raffleWaiting(null);
+});
+addEventListener("hs-form-event:on-submission:success", () => {
+  // HubSpot shows its thank-you message; head back to the demo shortly after so the iPad is ready for the next visitor.
+  if (!$("raffle").hidden) { clearTimeout(raffleTimer); raffleTimer = setTimeout(closeRaffle, RAFFLE_AFTER_SUBMIT_MS); }
+});
+$("raffleRetry").onclick = () => { raffleTry = 0; mountRaffle(); };
+function openRaffle() {
+  if (!cfg.raffle_url) return;
+  raffleTry = 0; mountRaffle();
+  $("raffle").hidden = false; lastInput = Date.now(); armRaffleTimer();
+}
+function closeRaffle() {
+  clearTimeout(raffleTimer); clearTimeout(raffleWatch); $("raffle").hidden = true;
+  $("raffleSlot").textContent = ""; raffleWaiting(null); lastInput = Date.now();
+  lockRaffle();   // the next visitor has to try the demo first
+  if (mode === "idle") $("prompt").focus();
+}
+/* The raffle gate: one finished launch kit unlocks one raffle entry. It locks again when the raffle
+   panel closes or attract mode starts, so each new visitor has to try the demo first. */
+let raffleUnlocked = false, hintTimer = null;
+function lockRaffle() {
+  raffleUnlocked = !cfg.raffle_require_run;
+  $("raffleBtn").classList.toggle("locked", !raffleUnlocked); $("raffleBtn").classList.remove("unlocked");
+  $("raffleBtn").textContent = raffleUnlocked ? "🎟️ Enter the raffle" : "🔒 Enter the raffle";
+}
+function unlockRaffle() {
+  if (raffleUnlocked) return;
+  raffleUnlocked = true; $("raffleHint").hidden = true;
+  $("raffleBtn").classList.remove("locked"); $("raffleBtn").classList.add("unlocked");
+  $("raffleBtn").textContent = "🎟️ Enter the raffle";
+}
+$("raffleBtn").onclick = () => {
+  if (raffleUnlocked) { $("raffleHint").hidden = true; openRaffle(); return; }
+  $("raffleHint").hidden = false; clearTimeout(hintTimer); hintTimer = setTimeout(() => { $("raffleHint").hidden = true; }, 5000);
+  if (mode === "idle") {
+    $("prompt").classList.remove("nudge"); void $("prompt").offsetWidth; $("prompt").classList.add("nudge"); $("prompt").focus();
+  }
+};
+$("btnUnlock").onclick = unlockRaffle;
+$("raffleClose").onclick = closeRaffle;
+$("raffle").addEventListener("pointerdown", armRaffleTimer);
+addEventListener("blur", () => { if (!$("raffle").hidden) armRaffleTimer(); });  // a tap into the form moves focus to it
+$("prompt").focus();
+if (DISPLAY) {
+  $("banner").textContent = "Made live at this booth. Try your own idea on one of our iPads.";
+  startAttract();
+}
+</script>
+</body>
+</html>

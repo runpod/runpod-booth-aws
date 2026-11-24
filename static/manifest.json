@@ -1,0 +1,14 @@
+{
+  "name": "Relay by Runpod",
+  "short_name": "Relay",
+  "description": "One idea in. A whole AI system out.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#000010",
+  "theme_color": "#000010",
+  "icons": [
+    { "src": "/static/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
